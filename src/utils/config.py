@@ -6,7 +6,7 @@ load_dotenv()
 # --------------------
 # API CONFIG
 # --------------------
-ACCOUNT_ID = 207518053
+ACCOUNT_ID = os.getenv("ACCOUNT_ID")
 BASE_URL = "https://api.opendota.com/api"
 
 # --------------------
