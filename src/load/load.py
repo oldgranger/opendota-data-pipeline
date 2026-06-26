@@ -11,16 +11,9 @@ def create_schema_raw():
     except Exception as e:
         logger.error(f"Error occurred while creating schema: {e}")
 
-def load_heroes(heroes_df):
-    """Load heroes data into the database, replacing existing data."""
+def initialize_database():
+    create_schema_raw()
     try:
-        heroes_df.to_sql('heroes', con=engine, schema='raw', if_exists='replace', index=False)
-    except Exception as e:
-        logger.error(f"Error occurred while loading heroes data: {e}")
-
-def create_raw_matches_table():
-    try:
-        logger.info("Creating raw matches table if it does not exist...")
         with engine.begin() as con:
             con.execute(text("""
                 CREATE TABLE IF NOT EXISTS raw.matches (
@@ -45,11 +38,23 @@ def create_raw_matches_table():
     except Exception as e:
         logger.exception(f"Error occurred while creating raw tables: {e}")
 
+def load_heroes(heroes_df):
+    """Load heroes data into the database, replacing existing data."""
+    try:
+        heroes_df.to_sql('heroes', con=engine, schema='raw', if_exists='replace', index=False)
+    except Exception as e:
+        logger.error(f"Error occurred while loading heroes data: {e}")
+
 def load_matches(matches_df):
     """Upsert matches data into the database, avoiding duplicates."""
+
+    if matches_df.empty:
+        logger.info("No matches to load.")
+        return
+
     try:
         logger.info("Loading matches data into the database...")
-
+        
         records = matches_df.to_dict(orient='records')
         with engine.begin() as con:
             con.execute(text("""

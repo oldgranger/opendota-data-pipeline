@@ -1,20 +1,20 @@
 from src.extract.extract_heroes import extract_heroes
 from src.extract.extract_matches import extract_matches
-from src.load.load import create_schema_raw, load_heroes, create_raw_matches_table, load_matches
+from src.load.load import load_heroes, initialize_database, load_matches
 import pandas as pd
 from src.utils.logger import logger
 
 def main():
     try:
-    # Extract heroes
         logger.info("======STARTING PIPELINE======")
+        initialize_database()
+        #extract heroes
         heroes_data = extract_heroes()
-        # Extract matches
+        #extract matches
         matches_data = extract_matches()
 
-        #dfs
-        heroes_df = pd.DataFrame(heroes_data)
-        matches_df = pd.DataFrame(matches_data)  
+        if heroes_data:
+            load_heroes(pd.DataFrame(heroes_data))
 
         #load matches only if there are new ones
         if matches_data:

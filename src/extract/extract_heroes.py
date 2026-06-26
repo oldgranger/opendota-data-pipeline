@@ -1,6 +1,6 @@
 from src.extract.base import fetch, save_json
 from src.utils.logger import logger
-from src.utils.config import BASE_URL, ACCOUNT_ID, MATCHES_DIR, HEROES_DIR, LIMIT, REQUEST_DELAY
+from src.utils.config import BASE_URL, HEROES_DIR
 
 #EXTRACT HEROES
 def extract_heroes():
