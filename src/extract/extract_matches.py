@@ -58,12 +58,10 @@ def extract_matches():
 
         for match in data:
 
-            # First run (no checkpoint)
             if last_match_id is None:
                 new_matches.append(match)
                 continue
 
-            # We reached data we've already ingested
             if match["match_id"] == last_match_id:
                 logger.info(f"Reached previously processed match ({last_match_id}).")
                 stop_fetching = True
@@ -71,7 +69,7 @@ def extract_matches():
 
             new_matches.append(match)
 
-        # Save only new matches
+        #save only if there are new matches
         if new_matches:
 
             timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
@@ -83,11 +81,9 @@ def extract_matches():
 
             all_new_matches.extend(new_matches)
 
-        # If checkpoint found, stop
         if stop_fetching:
             break
 
-        # If API returned fewer than LIMIT matches, we're done
         if len(data) < LIMIT:
             break
 
@@ -95,7 +91,6 @@ def extract_matches():
         page += 1
         time.sleep(REQUEST_DELAY)
 
-    # Update checkpoint
     if all_new_matches:
 
         newest_match_id = all_new_matches[0]["match_id"]
