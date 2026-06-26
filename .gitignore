@@ -1,0 +1,14 @@
+.env
+__pycache__/
+logs/
+*.pyc
+.venv/
+venv
+.vscode/
+.tempCodeRunnerFile.py
+future.txt
+analysis.py
+.claudeignore
+sample.txt
+data/raw/matches/*.json
+data/raw/heroes/*.json
