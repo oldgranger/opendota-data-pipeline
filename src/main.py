@@ -16,15 +16,16 @@ def main():
         heroes_df = pd.DataFrame(heroes_data)
         matches_df = pd.DataFrame(matches_data)  
 
-        #load
-        create_schema_raw()
-        load_heroes(heroes_df)
-        create_raw_matches_table() #can comment out once the table is created
-        # Convert NaN to None for SQL compatibility
-        cleanmatches_df = matches_df.astype(object).where(matches_df.notnull(), None)  
-        load_matches(cleanmatches_df)
+        #load matches only if there are new ones
+        if matches_data:
+            matches_df = pd.DataFrame(matches_data)
+            #Convert NaN to None for database compatibility
+            clean_matches_df = matches_df.astype(object).where(matches_df.notnull(), None)
+            load_matches(clean_matches_df)
+        else:
+            logger.info("No new matches extracted. Skipping match load.")
 
-        logger.info("======PIPELINE COMPLETED======")
+        logger.info("======PIPELINE COMPLETED======\n\n")
     except Exception as e:
         logger.exception(f"An error occurred in the pipeline: {e}")
 

@@ -1,66 +1,110 @@
+import os
 import time
 from datetime import datetime
-from src.utils.logger import logger
-from src.utils.config import BASE_URL, ACCOUNT_ID, MATCHES_DIR, HEROES_DIR, LIMIT, REQUEST_DELAY
 from src.extract.base import fetch, save_json
-import os
+from src.utils.config import (
+    BASE_URL,
+    ACCOUNT_ID,
+    MATCHES_DIR,
+    LIMIT,
+    REQUEST_DELAY,
+)
+from src.utils.logger import logger
 
-LAST_FETCH_FILE = "data/.last_fetch_timestamp.txt"
+LAST_MATCH_FILE = "data/.last_match_id.txt"
 
-def get_last_fetch_timestamp():
-    if os.path.exists(LAST_FETCH_FILE):
-        with open(LAST_FETCH_FILE, "r") as f:
-            return f.read().strip()
+
+def get_last_match_id():
+    if os.path.exists(LAST_MATCH_FILE):
+        with open(LAST_MATCH_FILE, "r") as f:
+            value = f.read().strip()
+            return int(value) if value else None
     return None
 
-def save_last_fetch_timestamp(timestamp):
-    with open(LAST_FETCH_FILE, "w") as f:
-        f.write(str(int(timestamp)))
 
-#EXTRACT MATCHES
+def save_last_match_id(match_id):
+    with open(LAST_MATCH_FILE, "w") as f:
+        f.write(str(match_id))
+
+
 def extract_matches():
     logger.info("Starting match extraction...")
+
+    last_match_id = get_last_match_id()
+    logger.info(f"Last processed match ID: {last_match_id}")
+
     offset = 0
     page = 0
 
-    last_fetch_timestamp = get_last_fetch_timestamp()
-    all_matches=[]
+    stop_fetching = False
+    all_new_matches = []
 
-    logger.info(f"Last fetch timestamp: {last_fetch_timestamp}")
+    while not stop_fetching:
 
-    while True:
         url = f"{BASE_URL}/players/{ACCOUNT_ID}/matches"
 
         params = {
-            'limit': LIMIT,
-            'offset': offset
+            "limit": LIMIT,
+            "offset": offset
         }
-
-        if last_fetch_timestamp:
-            params['date'] = last_fetch_timestamp
 
         data = fetch(url, params=params)
 
-        if not data or len(data) == 0:
-            logger.info("No more matches to fetch.")
+        if not data:
+            logger.info("No more matches from API.")
             break
 
-        timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
-        filepath = f"{MATCHES_DIR}/{timestamp}_matches_page{page}.json"
+        new_matches = []
 
-        save_json(filepath, data)
-        logger.info(f"Saved {len(data)} matches to {filepath}")
+        for match in data:
+
+            # First run (no checkpoint)
+            if last_match_id is None:
+                new_matches.append(match)
+                continue
+
+            # We reached data we've already ingested
+            if match["match_id"] == last_match_id:
+                logger.info(f"Reached previously processed match ({last_match_id}).")
+                stop_fetching = True
+                break
+
+            new_matches.append(match)
+
+        # Save only new matches
+        if new_matches:
+
+            timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+            filepath = f"{MATCHES_DIR}/{timestamp}_matches_page{page}.json"
+
+            save_json(filepath, new_matches)
+
+            logger.info(f"Saved {len(new_matches)} new matches to {filepath}")
+
+            all_new_matches.extend(new_matches)
+
+        # If checkpoint found, stop
+        if stop_fetching:
+            break
+
+        # If API returned fewer than LIMIT matches, we're done
+        if len(data) < LIMIT:
+            break
 
         offset += LIMIT
         page += 1
-
-        all_matches.extend(data)
         time.sleep(REQUEST_DELAY)
 
+    # Update checkpoint
+    if all_new_matches:
 
-    if all_matches:
-        latest = max(match['start_time'] for match in all_matches)
-        save_last_fetch_timestamp(latest)
-        logger.info(f"Updated last fetch timestamp to {latest}")
+        newest_match_id = all_new_matches[0]["match_id"]
 
-    return all_matches
+        save_last_match_id(newest_match_id)
+
+        logger.info(f"Updated checkpoint to match ID {newest_match_id}")
+
+    else:
+        logger.info("No new matches found.")
+
+    return all_new_matches
